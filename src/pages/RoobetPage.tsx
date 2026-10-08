@@ -173,6 +173,9 @@ const RoobetPage: React.FC = () => {
 
 					{mode === "current" ? (
 						<div className="mb-8">
+							<p className="mb-1 text-lg text-[#F1A82F]/80">
+								Period: <span className="text-[#F1A82F]">{formatRangeLabel(currentRange)}</span>
+							</p>
 							<h3 className="mb-2 text-2xl font-bold text-[#F1A82F]">Leaderboard Ends In</h3>
 							<div className="flex justify-center gap-4 text-2xl font-extrabold text-[#F9B97C]">
 								<TimerBox label="Days" value={timeLeft.days} />
@@ -181,7 +184,13 @@ const RoobetPage: React.FC = () => {
 								<TimerBox label="Seconds" value={timeLeft.seconds} />
 							</div>
 						</div>
-					) : null}
+					) : (
+						<div className="mb-8">
+							<p className="mb-1 text-lg text-[#F1A82F]/80">
+								Period: <span className="text-[#F1A82F]">{formatRangeLabel(previousRange)}</span>
+							</p>
+						</div>
+					)}
 
 					<div className="flex items-center justify-center gap-4 mb-6">
 						<Button
@@ -312,9 +321,9 @@ const RoobetPage: React.FC = () => {
 							Games with an RTP of <strong>99% and above</strong> contribute <strong>10%</strong> of the amount wagered.
 						</p>
 						<p className="border-t border-[#F1A82F]/30 pt-3">
-							This is a <strong>Bi-Weekly Leaderboard</strong> with fresh rankings every 15 days. The current period runs from <strong>09/08/2026 to 09/22/2026</strong>.
+							This is a <strong>Bi-Weekly Leaderboard</strong> with fresh rankings every 15 days. The current period runs from <strong>{formatRangeLabel(currentRange)}</strong>.
 						</p>
-						<p className="border-t border-red-500/30 pt-3 text-red-400">
+						<p className="pt-3 text-red-400 border-t border-red-500/30">
 							⚠️ Any abuse found by Luckyw or Roobet may result in your prize being forfeited.
 						</p>
 					</div>

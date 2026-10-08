@@ -15,6 +15,7 @@ import {
 	buildDefaultPreviousRange,
 	formatMoney,
 	formatRangeLabel,
+	getStatsQueryRange,
 	getPrizeAmountByRank,
 	getTotalPrize,
 	maskUsername,
@@ -47,7 +48,8 @@ const PreviousRoobetPage: React.FC = () => {
 			return;
 		}
 
-		fetchPreviousLeaderboard(previousRange.startDate, previousRange.endDate);
+		const query = getStatsQueryRange(previousRange);
+		fetchPreviousLeaderboard(query.startDate, query.endDate);
 	}, [fetchPreviousLeaderboard, leaderboardConfig, previousRange.endDate, previousRange.startDate]);
 
 	const topPlayers = previousLeaderboard?.data?.slice(0, 15) ?? [];
@@ -119,7 +121,7 @@ const PreviousRoobetPage: React.FC = () => {
 								</tbody>
 							</table>
 						</div>
-					) : !loading && !error ? (
+					) : !previousLoading && !previousError ? (
 						<p className="mb-12 text-[#F1A82F]/70">No players yet this period.</p>
 					) : null}
 				</main>

@@ -1,278 +1,202 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
-import { Crown, Save } from "lucide-react";
+import { useAuthStore } from "../store/useAuthStore";
+import { useRoobetStore } from "../store/RoobetStore";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { useAuthStore } from "@/store/useAuthStore";
-import { useRoobetStore } from "@/store/RoobetStore";
-import { formatMoney, getTotalPrize } from "@/lib/roobetLeaderboard";
-import { buildApiUrl } from "@/lib/api";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DEFAULT_SCHEDULE, DEFAULT_ANCHOR_DATE, LEADERBOARD_TIMEZONE_OPTIONS } from "@/lib/roobetSchedule";
 
-type PrizeRow = {
-	rank: number;
-	amount: string;
-};
-
-const emptyPrizeRows = (): PrizeRow[] =>
-	Array.from({ length: 15 }, (_, index) => ({ rank: index + 1, amount: "0" }));
+const TIME_RE = /^(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$/;
 
 const AdminLeaderboardPage = () => {
-	const { user, token } = useAuthStore();
-	const { leaderboardConfig, fetchLeaderboardConfig } = useRoobetStore();
-	const [startDate, setStartDate] = useState("");
-	const [endDate, setEndDate] = useState("");
-	const [previousStartDate, setPreviousStartDate] = useState("");
-	const [previousEndDate, setPreviousEndDate] = useState("");
-	const [archiveCurrent, setArchiveCurrent] = useState(true);
-	const [prizeRows, setPrizeRows] = useState<PrizeRow[]>(emptyPrizeRows());
-	const [saving, setSaving] = useState(false);
-	const [message, setMessage] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+    const user = useAuthStore((state) => state.user);
+    const { leaderboardConfig, fetchLeaderboardConfig, saveLeaderboardConfig } = useRoobetStore();
+    const schedule = leaderboardConfig?.schedule ?? DEFAULT_SCHEDULE;
 
-	useEffect(() => {
-		if (!leaderboardConfig) {
-			fetchLeaderboardConfig();
-		}
-	}, [fetchLeaderboardConfig, leaderboardConfig]);
+    const [resetTime, setResetTime] = useState(schedule.resetTime);
+    const [timezone, setTimezone] = useState(schedule.timezone);
+    const [cooldownHours, setCooldownHours] = useState(String(schedule.cooldownHours));
+    const [cycleDays, setCycleDays] = useState<number>(schedule.cycleDays ?? 15);
+    const [anchorDate, setAnchorDate] = useState(schedule.anchorDate ?? DEFAULT_ANCHOR_DATE);
+    const [startDate, setStartDate] = useState(schedule.startDate ?? "");
+    const [endDate, setEndDate] = useState(schedule.endDate ?? "");
+    const [prevStartDate, setPrevStartDate] = useState("");
+    const [prevEndDate, setPrevEndDate] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-	useEffect(() => {
-		const current = leaderboardConfig?.current;
-		if (!current) {
-			return;
-		}
+    useEffect(() => { fetchLeaderboardConfig(); }, [fetchLeaderboardConfig]);
 
-		setStartDate(current.startDate);
-		setEndDate(current.endDate);
-		setPreviousStartDate(leaderboardConfig.previous?.startDate ?? "");
-		setPreviousEndDate(leaderboardConfig.previous?.endDate ?? "");
-		current.prizeSplit.forEach((entry) => {
-			if (entry.rank >= 1 && entry.rank <= 15) {
-				setPrizeRows((prev) => {
-					const next = [...prev];
-					next[entry.rank - 1] = { rank: entry.rank, amount: String(entry.amount ?? 0) };
-					return next;
-				});
-			}
-		});
-	}, [leaderboardConfig]);
+    useEffect(() => {
+        const value = leaderboardConfig?.schedule;
+        if (!value) return;
+        setResetTime(value.resetTime);
+        setTimezone(value.timezone);
+        setCooldownHours(String(value.cooldownHours));
+        if (value.cycleDays) setCycleDays(value.cycleDays);
+        if (value.anchorDate) setAnchorDate(value.anchorDate);
+        if (value.startDate) setStartDate(value.startDate);
+        if (value.endDate) setEndDate(value.endDate);
+        const prevWindow = leaderboardConfig?.previous;
+        if (prevWindow?.startDate) setPrevStartDate(prevWindow.startDate);
+        if (prevWindow?.endDate) setPrevEndDate(prevWindow.endDate);
+    }, [leaderboardConfig]);
 
-	const isAdmin = user?.role === "admin";
-	const totalPrize = useMemo(
-		() =>
-			getTotalPrize(
-				prizeRows.map((entry) => ({ rank: entry.rank, amount: Number(entry.amount || 0) }))
-			),
-		[prizeRows]
-	);
+    const timezoneOptions = useMemo(() => {
+        const opts = [...LEADERBOARD_TIMEZONE_OPTIONS];
+        if (schedule.timezone && !opts.includes(schedule.timezone)) opts.push(schedule.timezone);
+        return opts;
+    }, [schedule.timezone]);
 
-	if (!isAdmin) {
-		return (
-			<div className="relative flex min-h-screen flex-col overflow-hidden text-[#FFFBED]">
-				<div className="fixed inset-0 z-0 bg-gradient-to-b from-black via-black/95 to-black" />
-				<div className="relative z-10">
-					<Navbar />
-					<main className="flex items-center justify-center flex-grow max-w-4xl px-6 py-20 mx-auto text-center">
-						<Card className="w-full border border-[#F1A82F]/30 bg-[#0F0F0F]/90">
-							<CardContent className="py-10 space-y-3">
-								<Crown className="mx-auto h-12 w-12 text-[#F1A82F]" />
-								<h1 className="text-3xl font-bold text-[#F1A82F]">Admin access required</h1>
-								<p className="text-white/70">You need an admin account to manage the Roobet leaderboard.</p>
-							</CardContent>
-						</Card>
-					</main>
-				</div>
-			</div>
-		);
-	}
+    const normalizedTime = resetTime.trim();
+    const timeValid = TIME_RE.test(normalizedTime);
+    const cooldownNum = Number(cooldownHours);
+    const cooldownValid = Number.isFinite(cooldownNum) && cooldownNum >= 0 && cooldownNum <= 336;
+    const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(anchorDate.trim());
+    const startDateValid = startDate ? /^\d{4}-\d{2}-\d{2}$/.test(startDate.trim()) : true;
+    const endDateValid = endDate ? /^\d{4}-\d{2}-\d{2}$/.test(endDate.trim()) : true;
+    const prevStartDateValid = prevStartDate ? /^\d{4}-\d{2}-\d{2}$/.test(prevStartDate.trim()) : true;
+    const prevEndDateValid = prevEndDate ? /^\d{4}-\d{2}-\d{2}$/.test(prevEndDate.trim()) : true;
 
-	const updatePrizeAmount = (rank: number, amount: string) => {
-		setPrizeRows((rows) => rows.map((row) => (row.rank === rank ? { ...row, amount } : row)));
-	};
+    const handleSave = async () => {
+        if (!timeValid || !cooldownValid || !dateValid || !startDateValid || !endDateValid || !prevStartDateValid || !prevEndDateValid) {
+            setMessage({ ok: false, text: "Fix the highlighted fields before saving." });
+            return;
+        }
+        setSaving(true);
+        setMessage(null);
+        const result = await saveLeaderboardConfig({
+            schedule: {
+                resetTime: normalizedTime.length === 5 ? `${normalizedTime}:00` : normalizedTime,
+                timezone,
+                cooldownHours: cooldownNum,
+                cycleDays,
+                anchorDate: anchorDate.trim(),
+                startDate: startDate.trim() || undefined,
+                endDate: endDate.trim() || undefined,
+            },
+            previous: (prevStartDate && prevEndDate) ? {
+                startDate: prevStartDate.trim(),
+                endDate: prevEndDate.trim(),
+            } : undefined,
+        });
+        setSaving(false);
+        setMessage(result.ok ? { ok: true, text: "Schedule saved successfully." } : { ok: false, text: result.error ?? "Failed to save." });
+    };    if (!user) {
+        return (<div className="flex min-h-screen flex-col bg-[#0F0F0F] text-[#FFFBED]"><Navbar /><main className="flex flex-grow items-center justify-center px-6"><p className="text-lg text-[#F1A82F]/80">Sign in to manage the leaderboard.</p></main><Footer /></div>);
+    }
+    if (user.role !== "admin") {
+        return (<div className="flex min-h-screen flex-col bg-[#0F0F0F] text-[#FFFBED]"><Navbar /><main className="flex flex-grow items-center justify-center px-6"><p className="text-lg text-red-400">Admin access required.</p></main><Footer /></div>);
+    }
 
-	const handleSave = async () => {
-		if (!token) {
-			setError("Missing admin token. Please log in again.");
-			return;
-		}
+    return (
+        <div className="flex min-h-screen flex-col bg-[#0F0F0F] text-[#FFFBED]">
+            <Navbar />
+            <main className="mx-auto w-full max-w-3xl flex-grow px-6 py-10">
+                <h1 className="mb-1 text-3xl font-extrabold text-[#F1A82F]">Roobet Leaderboard — Schedule</h1>
+                <p className="mb-8 text-sm text-[#F1A82F]/70">Configure the cycle length, reset time, timezone, and optional custom window dates.</p>
+                <Card className="border border-[#F1A82F]/20 bg-[#0F0F0F] shadow-lg">
+                    <CardHeader>
+                        <CardTitle className="text-xl font-bold text-[#F1A82F]">Schedule Settings</CardTitle>
+                        <CardDescription className="text-[#F1A82F]/60">Controls when each cycle starts, how long it runs, and when it resets.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="lb-reset-time" className="text-[#F1A82F]">Reset time (HH:MM:SS)</Label>
+                                <Input id="lb-reset-time" value={resetTime} onChange={(e) => setResetTime(e.target.value)}
+                                    className={timeValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                {!timeValid ? <p className="text-xs text-red-400">Use HH:MM:SS format.</p> : null}
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="lb-timezone" className="text-[#F1A82F]">Timezone</Label>
+                                <Select value={timezone} onValueChange={setTimezone}>
+                                    <SelectTrigger id="lb-timezone" className="bg-[#0F0F0F] border-[#F1A82F]/40 text-[#FFFBED]"><SelectValue /></SelectTrigger>
+                                    <SelectContent className="bg-[#1a1a1a] border-[#F1A82F]/20">
+                                        {timezoneOptions.map((tz) => <SelectItem key={tz} value={tz} className="text-[#FFFBED] hover:bg-[#2a2a2a]">{tz}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="lb-cycle-days" className="text-[#F1A82F]">Cycle length (days)</Label>
+                                <Select value={String(cycleDays)} onValueChange={(v) => setCycleDays(Number(v))}>
+                                    <SelectTrigger id="lb-cycle-days" className="bg-[#0F0F0F] border-[#F1A82F]/40 text-[#FFFBED]"><SelectValue /></SelectTrigger>
+                                    <SelectContent className="bg-[#1a1a1a] border-[#F1A82F]/20">
+                                        {Array.from({length: 17}, (_, i) => i + 14).map((d) => (
+                                            <SelectItem key={d} value={String(d)} className="text-[#FFFBED] hover:bg-[#2a2a2a]">{d} days</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>                            <div className="space-y-2">
+                                <Label htmlFor="lb-cooldown" className="text-[#F1A82F]">Cooldown (hours, 0-336)</Label>
+                                <Input id="lb-cooldown" type="number" min={0} max={336} step={1} value={cooldownHours}
+                                    onChange={(e) => setCooldownHours(e.target.value)}
+                                    className={cooldownValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                {!cooldownValid ? <p className="text-xs text-red-400">Enter a number between 0 and 336.</p> : null}
+                            </div>
+                            <div className="space-y-2 sm:col-span-2">
+                                <Label htmlFor="lb-anchor-date" className="text-[#F1A82F]">Anchor date (auto-compute base)</Label>
+                                <Input id="lb-anchor-date" type="date" value={anchorDate} onChange={(e) => setAnchorDate(e.target.value)}
+                                    className={dateValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                {!dateValid ? <p className="text-xs text-red-400">Use format YYYY-MM-DD.</p> : null}
+                                <p className="text-xs text-[#F1A82F]/50">Used to auto-calculate cycle boundaries when no custom window is set.</p>
+                            </div>
+                        </div>
 
-		setSaving(true);
-		setError(null);
-		setMessage(null);
+                        <div className="space-y-2 sm:col-span-2 rounded-lg border border-[#F1A82F]/20 bg-[#1a1a1a]/50 p-4">
+                            <Label className="text-[#F1A82F]">Custom cycle window (optional)</Label>
+                            <p className="mb-3 text-xs text-[#F1A82F]/60">Set both dates to pin the current cycle. Leave empty to auto-compute from the anchor date and cycle length above.</p>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-2">
+                                    <Label htmlFor="lb-start-date" className="text-[#F1A82F]/80">Cycle start date</Label>
+                                    <Input id="lb-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                                        className={startDateValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                    {!startDateValid ? <p className="text-xs text-red-400">YYYY-MM-DD required.</p> : null}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="lb-end-date" className="text-[#F1A82F]/80">Cycle end date</Label>
+                                    <Input id="lb-end-date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                                        className={endDateValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                    {!endDateValid ? <p className="text-xs text-red-400">YYYY-MM-DD required.</p> : null}
+                                </div>
+                            </div>
+                        </div>
 
-		try {
-			await axios.put(
-				buildApiUrl("/api/leaderboard/config"),
-				{
-					archiveCurrent,
-					current: {
-						startDate,
-						endDate,
-						prizeSplit: prizeRows.map((entry) => ({
-							rank: entry.rank,
-							amount: Number(entry.amount || 0),
-						})),
-					},
-					previous: {
-						startDate: previousStartDate,
-						endDate: previousEndDate,
-					},
-				},
-				{
-					headers: {
-						Authorization: `Bearer ${token}`,
-					},
-				}
-			);
+                        <div className="space-y-2 sm:col-span-2 rounded-lg border border-[#F1A82F]/20 bg-[#1a1a1a]/50 p-4">
+                            <Label className="text-[#F1A82F]">Previous cycle window (optional)</Label>
+                            <p className="mb-3 text-xs text-[#F1A82F]/60">Set both dates to pin the previous cycle when the schedule has auto-flipped or during manual overrides.</p>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-2">
+                                    <Label htmlFor="lb-prev-start-date" className="text-[#F1A82F]/80">Prev cycle start date</Label>
+                                    <Input id="lb-prev-start-date" type="date" value={prevStartDate} onChange={(e) => setPrevStartDate(e.target.value)}
+                                        className={prevStartDateValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                    {!prevStartDateValid ? <p className="text-xs text-red-400">YYYY-MM-DD required.</p> : null}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="lb-prev-end-date" className="text-[#F1A82F]/80">Prev cycle end date</Label>
+                                    <Input id="lb-prev-end-date" type="date" value={prevEndDate} onChange={(e) => setPrevEndDate(e.target.value)}
+                                        className={prevEndDateValid ? "border-[#F1A82F]/40 bg-[#0F0F0F] text-[#FFFBED]" : "border-red-500/60 bg-[#0F0F0F] text-red-400"} />
+                                    {!prevEndDateValid ? <p className="text-xs text-red-400">YYYY-MM-DD required.</p> : null}
+                                </div>
+                            </div>
+                        </div>
 
-			setMessage(archiveCurrent ? "Leaderboard published and archived." : "Leaderboard config updated.");
-			await fetchLeaderboardConfig();
-		} catch (saveError) {
-			setError(
-				axios.isAxiosError(saveError)
-					? saveError.response?.data?.error || saveError.message
-					: saveError instanceof Error
-					? saveError.message
-					: "Failed to save leaderboard config"
-			);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	return (
-		<div className="relative flex min-h-screen flex-col overflow-hidden text-[#FFFBED]">
-			<div className="fixed inset-0 z-0 bg-center bg-no-repeat bg-contain opacity-35" style={{ backgroundImage: "url('https://i.ibb.co/2YNrPKrD/3dgifmaker96052.gif')", backgroundColor: "#000" }} />
-			<div className="fixed inset-0 z-0 bg-gradient-to-b from-black/80 via-black/90 to-black" />
-
-			<div className="relative z-10">
-				<Navbar />
-
-				<main className="w-full px-6 py-10 mx-auto max-w-7xl">
-					<div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-						<div>
-							<h1 className="text-4xl font-extrabold text-[#F1A82F]">Roobet Leaderboard Admin</h1>
-							<p className="mt-2 text-[#F1A82F]/70">Publish the current period, choose the previous period, and edit prize splits.</p>
-						</div>
-						<Badge className="bg-[#F1A82F]/15 px-4 py-2 text-[#F1A82F]">{formatMoney(totalPrize)} total prize</Badge>
-					</div>
-
-					{message ? <div className="px-4 py-3 mb-6 text-green-200 border rounded-xl border-green-500/30 bg-green-500/10">{message}</div> : null}
-					{error ? <div className="px-4 py-3 mb-6 text-red-200 border rounded-xl border-red-500/30 bg-red-500/10">{error}</div> : null}
-
-					<div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-						<Card className="border border-[#F1A82F]/20 bg-[#0F0F0F]/90">
-							<CardHeader>
-								<CardTitle className="flex items-center gap-2 text-[#F1A82F]"><Save className="w-5 h-5" /> Active period</CardTitle>
-							</CardHeader>
-							<CardContent className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<label className="text-sm text-white/70">Start date</label>
-									<Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="border-[#F1A82F]/30 bg-black/50 text-white" />
-								</div>
-								<div className="space-y-2">
-									<label className="text-sm text-white/70">End date</label>
-									<Input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="border-[#F1A82F]/30 bg-black/50 text-white" />
-								</div>
-
-								<label className="md:col-span-2 flex items-center gap-3 rounded-xl border border-[#F1A82F]/20 bg-[#F1A82F]/5 px-4 py-3 text-sm text-white/80">
-									<input type="checkbox" checked={archiveCurrent} onChange={(event) => setArchiveCurrent(event.target.checked)} />
-									Archive the current leaderboard into previous when saving this period.
-								</label>
-
-								<div className="flex flex-wrap gap-3 md:col-span-2">
-									<Button onClick={handleSave} disabled={saving} className="bg-[#F1A82F] text-black hover:bg-[#F9B97C]">
-										{saving ? "Saving…" : "Save leaderboard"}
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										className="border-[#F1A82F]/30 text-[#F1A82F] hover:bg-[#F1A82F]/10"
-										onClick={() => fetchLeaderboardConfig()}
-									>
-										Reload current config
-									</Button>
-								</div>
-							</CardContent>
-						</Card>
-
-							<Card className="border border-[#F1A82F]/20 bg-[#0F0F0F]/90">
-								<CardHeader>
-									<CardTitle className="text-[#F1A82F]">Previous period</CardTitle>
-								</CardHeader>
-								<CardContent className="grid gap-4 md:grid-cols-2">
-									<div className="space-y-2">
-										<label className="text-sm text-white/70">Previous start date</label>
-										<Input type="date" value={previousStartDate} onChange={(event) => setPreviousStartDate(event.target.value)} className="border-[#F1A82F]/30 bg-black/50 text-white" />
-									</div>
-									<div className="space-y-2">
-										<label className="text-sm text-white/70">Previous end date</label>
-										<Input type="date" value={previousEndDate} onChange={(event) => setPreviousEndDate(event.target.value)} className="border-[#F1A82F]/30 bg-black/50 text-white" />
-									</div>
-									<div className="md:col-span-2 rounded-xl border border-[#F1A82F]/20 bg-[#F1A82F]/5 px-4 py-3 text-sm text-white/75">
-										The previous prize split is preserved unless you save with archive enabled.
-									</div>
-								</CardContent>
-							</Card>
-
-						<Card className="border border-[#F1A82F]/20 bg-[#0F0F0F]/90">
-							<CardHeader>
-								<CardTitle className="text-[#F1A82F]">Prize preview</CardTitle>
-							</CardHeader>
-							<CardContent className="space-y-4">
-								<div className="rounded-xl border border-[#F1A82F]/20 bg-[#F1A82F]/5 p-4 text-sm text-white/80">
-									<p className="mb-2 font-semibold text-[#F1A82F]">Current total prize</p>
-									<p className="text-3xl font-extrabold text-white">${formatMoney(totalPrize)}</p>
-								</div>
-								<div className="space-y-2">
-									{prizeRows.map((row) => (
-										<div key={row.rank} className="flex items-center gap-3">
-											<div className="w-12 text-sm font-semibold text-[#F1A82F]">#{row.rank}</div>
-											<Input
-												type="number"
-												min="0"
-												step="1"
-												value={row.amount}
-												onChange={(event) => updatePrizeAmount(row.rank, event.target.value)}
-												className="border-[#F1A82F]/30 bg-black/50 text-white"
-											/>
-										</div>
-									))}
-								</div>
-							</CardContent>
-						</Card>
-					</div>
-
-					<div className="grid gap-6 mt-6 lg:grid-cols-2">
-						<Card className="border border-[#F1A82F]/20 bg-[#0F0F0F]/90">
-							<CardHeader>
-								<CardTitle className="text-[#F1A82F]">Current snapshot</CardTitle>
-							</CardHeader>
-							<CardContent className="space-y-2 text-sm text-white/75">
-								<p>{leaderboardConfig?.current ? `${leaderboardConfig.current.startDate} → ${leaderboardConfig.current.endDate}` : "No current config loaded yet."}</p>
-								<p>Top prize: ${formatMoney(Number(prizeRows[0]?.amount || 0))}</p>
-							</CardContent>
-						</Card>
-
-						<Card className="border border-[#F1A82F]/20 bg-[#0F0F0F]/90">
-							<CardHeader>
-								<CardTitle className="text-[#F1A82F]">Previous snapshot</CardTitle>
-							</CardHeader>
-							<CardContent className="space-y-2 text-sm text-white/75">
-								<p>{leaderboardConfig?.previous ? `${leaderboardConfig.previous.startDate} → ${leaderboardConfig.previous.endDate}` : "Previous leaderboard will appear after saving."}</p>
-								<p>This is the date range used for the previous leaderboard page.</p>
-							</CardContent>
-						</Card>
-					</div>
-				</main>
-
-				<Footer />
-			</div>
-		</div>
-	);
+                        <div className="flex items-center gap-4 border-t border-[#F1A82F]/20 pt-6">
+                            <Button onClick={handleSave} disabled={saving} className="rounded-full bg-[#F1A82F] px-6 font-semibold text-[#0F0F0F] hover:bg-[#F9B97C] disabled:opacity-50">
+                                {saving ? "Saving..." : "Save schedule"}
+                            </Button>
+                            {message ? <p className={`text-sm ${message.ok ? "text-green-400" : "text-red-400"}`}>{message.text}</p> : null}
+                        </div>
+                    </CardContent>
+                </Card>
+            </main>
+            <Footer />
+        </div>
+    );
 };
 
 export default AdminLeaderboardPage;

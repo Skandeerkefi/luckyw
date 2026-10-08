@@ -4,6 +4,8 @@ import {
 	buildDefaultCurrentRange,
 	formatMoney,
 	formatRangeLabel,
+	getStatsQueryRange,
+	isStatsEnded,
 	getPrizeAmountByRank,
 	getTotalPrize,
 	maskUsername,
@@ -31,13 +33,15 @@ export const CurrentLeaderboard = () => {
 		}
 
 		const currentRange = leaderboardConfig.current ?? buildDefaultCurrentRange();
-		fetchLeaderboard(currentRange.startDate, currentRange.endDate);
+		const query = getStatsQueryRange(currentRange);
+		fetchLeaderboard(query.startDate, query.endDate);
 	}, [fetchLeaderboard, leaderboardConfig]);
 
 	const currentRange = leaderboardConfig?.current ?? buildDefaultCurrentRange();
 	const prizeByRank = getPrizeAmountByRank(currentRange.prizeSplit);
 	const totalPrize = getTotalPrize(currentRange.prizeSplit);
 	const topPlayers = currentLeaderboard?.data?.slice(0, 3) ?? [];
+	const isFinal = isStatsEnded(currentRange);
 	const podiumOrder =
 		topPlayers.length === 3 ? [topPlayers[1], topPlayers[0], topPlayers[2]] : topPlayers;
 
@@ -59,6 +63,11 @@ export const CurrentLeaderboard = () => {
 				<p>
 					Period: <span className="text-[#F1A82F]">{formatRangeLabel(currentRange)}</span>
 				</p>
+				{isFinal ? (
+					<p className="rounded-full border border-[#F1A82F]/40 bg-[#F1A82F]/10 px-4 py-2 text-sm text-[#F1A82F]">
+						Final Results — stats are locked for this period
+					</p>
+				) : null}
 				<p className="rounded-full border border-[#F1A82F]/30 bg-[#F1A82F]/10 px-4 py-2 text-sm text-[#F1A82F]">
 					Total Prize Pool: ${formatMoney(totalPrize)}
 				</p>

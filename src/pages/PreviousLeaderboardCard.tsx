@@ -4,6 +4,7 @@ import {
 	buildDefaultPreviousRange,
 	formatMoney,
 	formatRangeLabel,
+	getStatsQueryRange,
 	getPrizeAmountByRank,
 	getTotalPrize,
 	maskUsername,
@@ -31,7 +32,8 @@ export const PreviousLeaderboard = () => {
 		}
 
 		const previousRange = leaderboardConfig.previous ?? buildDefaultPreviousRange();
-		fetchPreviousLeaderboard(previousRange.startDate, previousRange.endDate);
+		const query = getStatsQueryRange(previousRange);
+		fetchPreviousLeaderboard(query.startDate, query.endDate);
 	}, [fetchPreviousLeaderboard, leaderboardConfig]);
 
 	const previousRange = leaderboardConfig?.previous ?? buildDefaultPreviousRange();

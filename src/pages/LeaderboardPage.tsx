@@ -4,6 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useRoobetStore } from "../store/RoobetStore";
+import {
+    formatRangeLabel,
+    getStatsQueryRange,
+    getResetAtMs,
+    isStatsEnded,
+    isCycleFlipped,
+} from "@/lib/roobetLeaderboard";
 import GraphicalBackground from "@/components/GraphicalBackground";
 
 function toDateOnlyUtc(d: Date) {
@@ -26,44 +33,74 @@ function getCurrentRange() {
 }
 
 const LeaderboardPage: React.FC = () => {
-    const { currentLeaderboard, currentLoading, currentError, fetchLeaderboard } = useRoobetStore();
-
-    useEffect(() => {
-        const { startDate, endDate } = getCurrentRange();
-        fetchLeaderboard(startDate, endDate);
-    }, [fetchLeaderboard]);
-
+    const {
+        currentLeaderboard,
+        currentLoading,
+        currentError,
+        fetchLeaderboard,
+        leaderboardConfig,
+        fetchLeaderboardConfig,
+    } = useRoobetStore();
     const [timeLeft, setTimeLeft] = useState("");
 
+    const range = leaderboardConfig?.current ?? getCurrentRange();
+    const statsQuery = getStatsQueryRange(range);
+    const statsEnded = isStatsEnded(range);
+    const cycleFlipped = isCycleFlipped(range);
+
+    // Always work off the server-scheduled config when available.
     useEffect(() => {
-        const updateTimer = () => {
-            const now = new Date();
-            const nowMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-            const cycleStart = new Date(Date.UTC(2026, 8, 8));
-            const cycleLength = 15 * 86400000;
-            const diff = nowMs - cycleStart.getTime();
-            const cycleNum = Math.floor(diff / cycleLength);
-            const start = new Date(cycleStart.getTime() + cycleNum * cycleLength);
-            const end = new Date(start.getTime() + (15 - 1) * 86400000);
-            const resetTime = new Date(end.getTime() + 24 * 60 * 60 * 1000); // midnight after cycle ends
-            const remaining = resetTime.getTime() - now.getTime();
+        fetchLeaderboardConfig();
+    }, [fetchLeaderboardConfig]);
 
-            const days = Math.floor(remaining / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((remaining / (1000 * 60 * 60)) % 24);
-            const minutes = Math.floor((remaining / (1000 * 60)) % 60);
-            const seconds = Math.floor((remaining / 1000) % 60);
+    // Fetch the current cycle's leaderboard data whenever the period or config changes.
+    useEffect(() => {
+        if (leaderboardConfig) {
+            fetchLeaderboard(statsQuery.startDate, statsQuery.endDate);
+        }
+    }, [
+        statsQuery.startDate,
+        statsQuery.endDate,
+        leaderboardConfig === null,
+        fetchLeaderboard,
+    ]);
 
+    // Once the countdown hits zero the server has rotated the periods —
+    // pull the fresh config so the current cycle is shown.
+    useEffect(() => {
+        if (cycleFlipped) {
+            fetchLeaderboardConfig();
+        }
+    }, [cycleFlipped, fetchLeaderboardConfig]);
+
+    // Refresh stats every hour, including during the cooldown, so final
+    // results keep updating until the cycle truly resets.
+    useEffect(() => {
+        const id = setInterval(() => {
+            fetchLeaderboard(statsQuery.startDate, statsQuery.endDate);
+        }, 60 * 60 * 1000);
+        return () => clearInterval(id);
+    }, [statsQuery.startDate, statsQuery.endDate, fetchLeaderboard]);
+
+    // 1s countdown toward resetAt (end of the cooldown period).
+    useEffect(() => {
+        const tick = () => {
+            const remaining = Math.max(0, getResetAtMs(range) - Date.now());
+            const total = Math.floor(remaining / 1000);
+            const days = Math.floor(total / 86400);
+            const hours = Math.floor((total % 86400) / 3600);
+            const minutes = Math.floor((total % 3600) / 60);
+            const seconds = total % 60;
             setTimeLeft(
                 `${days}d ${hours.toString().padStart(2, "0")}h ${minutes
                     .toString()
                     .padStart(2, "0")}m ${seconds.toString().padStart(2, "0")}s`
             );
         };
-
-        updateTimer();
-        const interval = setInterval(updateTimer, 1000);
-        return () => clearInterval(interval);
-    }, []);
+        tick();
+        const id = setInterval(tick, 1000);
+        return () => clearInterval(id);
+    }, [range]);
 
     const top3 = currentLeaderboard?.data?.slice(0, 3) || [];
     const podiumOrder = [top3[1], top3[0], top3[2]];
@@ -212,14 +249,11 @@ const LeaderboardPage: React.FC = () => {
                     <div className='mt-2 text-center'>
                         <p className='text-[#fffefe]/60 text-sm italic'>
                             Showing leaderboard for{" "}
-                            {new Date().toLocaleString("default", {
-                                month: "long",
-                                year: "numeric",
-                                timeZone: "UTC",
-                            })}
+                            {formatRangeLabel(range)}
+                            {statsEnded ? " (Final Results)" : ""}
                         </p>
                         <p className='text-[#efae0e] text-sm font-semibold mt-1'>
-                            ⏳ Resets in: {timeLeft}
+                            ⏳ {statsEnded ? "New Leaderboard Starts In: " : "Resets in: "}{timeLeft}
                         </p>
                     </div>
 

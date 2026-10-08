@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import axios from "axios";
 import { buildApiUrl } from "@/lib/api";
+import { useAuthStore } from "@/store/useAuthStore";
 
 interface Player {
   uid: string;
@@ -39,13 +40,44 @@ interface PrizeSplitEntry {
 interface LeaderboardWindowConfig {
   startDate: string;
   endDate: string;
+  // Exact UTC instants returned when the server-side schedule is active.
+  startAt?: string;
+  statsEndAt?: string; // stats stop counting here (cooldown begins)
+  resetAt?: string; // next cycle begins here
+  phase?: "upcoming" | "active" | "cooldown";
   prizeSplit: PrizeSplitEntry[];
 }
 
 interface LeaderboardConfigResponse {
   current: LeaderboardWindowConfig;
   previous: LeaderboardWindowConfig;
+  schedule?: {
+    resetTime: string;
+    timezone: string;
+    cooldownHours: number;
+    anchor?: string;
+    cycleDays?: number;
+  };
   updatedAt?: string | null;
+}
+
+interface LeaderboardConfigPayload {
+  current: {
+    startDate: string;
+    endDate: string;
+    prizeSplit: PrizeSplitEntry[];
+  };
+  previous: {
+    startDate: string;
+    endDate: string;
+    prizeSplit: PrizeSplitEntry[];
+  };
+  schedule: {
+    resetTime: string;
+    timezone: string;
+    cooldownHours: number;
+  };
+  archiveCurrent?: boolean;
 }
 
 interface RoobetStore {
@@ -59,6 +91,9 @@ interface RoobetStore {
   fetchLeaderboard: (startDate: string, endDate: string) => Promise<void>;
   fetchPreviousLeaderboard: (startDate: string, endDate: string) => Promise<void>;
   fetchLeaderboardConfig: () => Promise<LeaderboardConfigResponse | null>;
+  saveLeaderboardConfig: (
+    payload: LeaderboardConfigPayload
+  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function mapLeaderboardData(response: LeaderboardApiResponse): LeaderboardData {
@@ -114,9 +149,10 @@ export const useRoobetStore = create<RoobetStore>((set) => ({
     set({ currentLoading: true, currentError: null });
 
     try {
-      const response = await axios.get(
-        buildApiUrl(`/api/leaderboard/${startDate}/${endDate}`)
-      );
+      // Query params keep ISO datetimes (scheduled windows) URL-safe.
+      const response = await axios.get(buildApiUrl("/api/leaderboard"), {
+        params: { startDate, endDate },
+      });
 
       const updatedData = mapLeaderboardData(
         response.data as LeaderboardApiResponse
@@ -147,6 +183,29 @@ export const useRoobetStore = create<RoobetStore>((set) => ({
         previousError: getErrorMessage(err, "Failed to fetch previous leaderboard"),
         previousLoading: false,
       });
+    }
+  },
+  saveLeaderboardConfig: async (payload: LeaderboardConfigPayload) => {
+    try {
+      const token = useAuthStore.getState().token;
+      const response = await axios.put(
+        buildApiUrl("/api/leaderboard/config"),
+        payload,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
+      );
+
+      const config = response.data?.current
+        ? (response.data as LeaderboardConfigResponse)
+        : null;
+      if (config) {
+        set({ leaderboardConfig: config });
+      }
+      return { ok: true };
+    } catch (err: unknown) {
+      const error = getErrorMessage(err, "Failed to save leaderboard config");
+      return { ok: false, error };
     }
   },
 }));
