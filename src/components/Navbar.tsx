@@ -48,12 +48,6 @@ export function Navbar() {
     ...(isAdmin ? [{ path: "/admin/roobet", name: "Admin Leaderboard", icon: <Crown className="w-5 h-5 text-[#F1A82F]" /> }] : []),
     { path: "/giveaways", name: "Giveaways" },
     { path: "/tournaments", name: "Tournaments" },
-    ...(!user
-      ? [
-          { path: "/login", name: "Login" },
-          { path: "/signup", name: "Signup" },
-        ]
-      : []),
   ];
 
   // Socials in navbar (all images)
