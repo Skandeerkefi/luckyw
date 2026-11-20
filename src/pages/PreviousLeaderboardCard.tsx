@@ -6,7 +6,6 @@ import {
 	formatRangeLabel,
 	getStatsQueryRange,
 	getPrizeAmountByRank,
-	getTotalPrize,
 	maskUsername,
 } from "@/lib/roobetLeaderboard";
 
@@ -38,7 +37,7 @@ export const PreviousLeaderboard = () => {
 
 	const previousRange = leaderboardConfig?.previous ?? buildDefaultPreviousRange();
 	const prizeByRank = getPrizeAmountByRank(previousRange.prizeSplit);
-	const totalPrize = getTotalPrize(previousRange.prizeSplit);
+	const totalPrize = 3000;
 	const topPlayers = previousLeaderboard?.data?.slice(0, 3) ?? [];
 	const podiumOrder =
 		topPlayers.length === 3 ? [topPlayers[1], topPlayers[0], topPlayers[2]] : topPlayers;

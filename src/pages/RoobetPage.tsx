@@ -173,9 +173,6 @@ const RoobetPage: React.FC = () => {
 
 					{mode === "current" ? (
 						<div className="mb-8">
-							<p className="mb-1 text-lg text-[#F1A82F]/80">
-								Period: <span className="text-[#F1A82F]">{formatRangeLabel(currentRange)}</span>
-							</p>
 							<h3 className="mb-2 text-2xl font-bold text-[#F1A82F]">Leaderboard Ends In</h3>
 							<div className="flex justify-center gap-4 text-2xl font-extrabold text-[#F9B97C]">
 								<TimerBox label="Days" value={timeLeft.days} />
@@ -186,9 +183,6 @@ const RoobetPage: React.FC = () => {
 						</div>
 					) : (
 						<div className="mb-8">
-							<p className="mb-1 text-lg text-[#F1A82F]/80">
-								Period: <span className="text-[#F1A82F]">{formatRangeLabel(previousRange)}</span>
-							</p>
 						</div>
 					)}
 

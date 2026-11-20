@@ -112,7 +112,7 @@ export function computeClientScheduleWindows(rawSchedule?: Partial<LeaderboardSc
 	let cycleDurationMs = schedule.cycleDays * DAY_MS;
 	if (schedule.startDate) cycleStartMs = zonedDateAtTimeToUtc(schedule.startDate, schedule.resetTime, schedule.timezone);
 	else { const index = Math.max(0, Math.floor((nowMs - anchorMs) / periodMs)); cycleStartMs = anchorMs + index * periodMs; }
-	if (schedule.endDate) cycleDurationMs = zonedDateAtTimeToUtc(schedule.endDate, "23:59:59", schedule.timezone) - cycleStartMs + DAY_MS;
+	if (schedule.endDate) cycleDurationMs = zonedDateAtTimeToUtc(schedule.endDate, "23:59:59", schedule.timezone) - cycleStartMs + 1000;
 	const buildWindow = (startMs: number, statsEndMs: number, resetMs: number): ScheduleWindow => ({
 		startDate: zonedDateOf(startMs, schedule.timezone),
 		endDate: zonedDateOf(statsEndMs - 1, schedule.timezone),
@@ -122,7 +122,11 @@ export function computeClientScheduleWindows(rawSchedule?: Partial<LeaderboardSc
 		phase: nowMs < startMs ? "upcoming" : nowMs < statsEndMs ? "active" : "cooldown",
 	});
 	return {
-		current: buildWindow(cycleStartMs, cycleStartMs + cycleDurationMs, cycleStartMs + periodMs),
+		current: buildWindow(
+			cycleStartMs,
+			cycleStartMs + cycleDurationMs,
+			cycleStartMs + cycleDurationMs + schedule.cooldownHours * 3600 * 1000,
+		),
 		previous: buildWindow(cycleStartMs - periodMs, cycleStartMs - periodMs + schedule.cycleDays * DAY_MS, cycleStartMs),
 	};
 }

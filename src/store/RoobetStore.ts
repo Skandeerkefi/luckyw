@@ -56,18 +56,21 @@ interface LeaderboardConfigResponse {
     timezone: string;
     cooldownHours: number;
     anchor?: string;
+    anchorDate?: string;
+    startDate?: string;
+    endDate?: string;
     cycleDays?: number;
   };
   updatedAt?: string | null;
 }
 
 interface LeaderboardConfigPayload {
-  current: {
+  current?: {
     startDate: string;
     endDate: string;
     prizeSplit: PrizeSplitEntry[];
   };
-  previous: {
+  previous?: {
     startDate: string;
     endDate: string;
     prizeSplit: PrizeSplitEntry[];
@@ -76,6 +79,10 @@ interface LeaderboardConfigPayload {
     resetTime: string;
     timezone: string;
     cooldownHours: number;
+    cycleDays: number;
+    anchorDate: string;
+    startDate?: string;
+    endDate?: string;
   };
   archiveCurrent?: boolean;
 }
