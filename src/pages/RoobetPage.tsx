@@ -23,16 +23,6 @@ import {
 
 type Mode = "current" | "previous";
 
-function getResetTime() {
-	const now = new Date();
-	const nowMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-	const cycleStart = new Date(Date.UTC(2026, 8, 8)); // 09/08/2026
-	const cycleLength = 15 * 86400000;
-	const diff = nowMs - cycleStart.getTime();
-	const cycleNum = Math.floor(diff / cycleLength);
-	const start = new Date(cycleStart.getTime() + cycleNum * cycleLength);
-	return new Date(start.getTime() + 15 * 86400000);
-}
 
 const RoobetPage: React.FC = () => {
 	const {
@@ -84,7 +74,8 @@ const RoobetPage: React.FC = () => {
 				return;
 			}
 
-			const endTime = getResetTime().getTime();
+			const endDateStr = currentRange.endDate;
+			const endTime = new Date(`${endDateStr}T23:59:59.999Z`).getTime();
 			const diff = Math.max(0, endTime - Date.now());
 			const total = Math.floor(diff / 1000);
 
@@ -99,7 +90,7 @@ const RoobetPage: React.FC = () => {
 		tick();
 		const interval = setInterval(tick, 1000);
 		return () => clearInterval(interval);
-	}, [mode]);
+	}, [mode, currentRange.endDate]);
 
 	// Reset search whenever the user switches between current/previous leaderboards
 	useEffect(() => {
