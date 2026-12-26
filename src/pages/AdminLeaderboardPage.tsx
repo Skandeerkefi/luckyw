@@ -17,8 +17,7 @@ const AdminLeaderboardPage = () => {
     const [currentEndDate, setCurrentEndDate] = useState("2027-01-05");
     const [prevStartDate, setPrevStartDate] = useState("");
     const [prevEndDate, setPrevEndDate] = useState("");
-    const [currentPrizes, setCurrentPrizes] = useState(DEFAULT_PRIZE_SPLIT.map((e) => ({ ...e })));
-    const [previousPrizes, setPreviousPrizes] = useState(DEFAULT_PRIZE_SPLIT.map((e) => ({ ...e })));
+    const [prizes, setPrizes] = useState(DEFAULT_PRIZE_SPLIT.map((e) => ({ ...e })));
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -32,15 +31,11 @@ const AdminLeaderboardPage = () => {
         if (cfg.previous?.startDate) setPrevStartDate(cfg.previous.startDate);
         if (cfg.previous?.endDate) setPrevEndDate(cfg.previous.endDate);
         if (cfg.current?.prizeSplit?.length) {
-            setCurrentPrizes(cfg.current.prizeSplit.map((e) => ({ ...e })));
-        }
-        if (cfg.previous?.prizeSplit?.length) {
-            setPreviousPrizes(cfg.previous.prizeSplit.map((e) => ({ ...e })));
+            setPrizes(cfg.current.prizeSplit.map((e) => ({ ...e })));
         }
     }, [leaderboardConfig]);
 
-    const currentTotal = currentPrizes.reduce((s, e) => s + Number(e.amount || 0), 0);
-    const previousTotal = previousPrizes.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const prizesTotal = prizes.reduce((s, e) => s + Number(e.amount || 0), 0);
 
     const handleSave = async () => {
         if (!currentStartDate || !currentEndDate) {
@@ -72,12 +67,12 @@ const AdminLeaderboardPage = () => {
             current: {
                 startDate: currentStartDate,
                 endDate: currentEndDate,
-                prizeSplit: currentPrizes,
+                prizeSplit: prizes,
             },
             previous: (prevStartDate && prevEndDate) ? {
                 startDate: prevStartDate,
                 endDate: prevEndDate,
-                prizeSplit: previousPrizes,
+                prizeSplit: prizes,
             } : undefined,
         });
 
@@ -193,7 +188,6 @@ const AdminLeaderboardPage = () => {
                                 </div>
                             </div>
 
-                            {renderPrizeEditor("Current Prizes", currentPrizes, setCurrentPrizes, currentTotal)}
                         </CardContent>
                     </Card>
 
@@ -228,10 +222,11 @@ const AdminLeaderboardPage = () => {
                                     />
                                 </div>
                             </div>
-
-                            {renderPrizeEditor("Previous Prizes", previousPrizes, setPreviousPrizes, previousTotal)}
                         </CardContent>
                     </Card>
+
+                    {/* Shared Prizes (applies to both periods) */}
+                    {renderPrizeEditor("Prizes (Current & Previous)", prizes, setPrizes, prizesTotal)}
 
                     {/* Save Button */}
                     <div className="flex items-center gap-4 rounded-xl border border-[#F1A82F]/20 bg-[#0F0F0F] p-5">
