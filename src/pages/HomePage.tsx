@@ -114,7 +114,7 @@ const HomePage = () => {
     description: "",
     statsMain: "100%",
     statsSub: "",
-    extraInfo: ["Instant Payouts • Monthly"],
+    extraInfo: ["Can be claimed on Sundays or at the end of the Leaderboard"],
     button: { text: "Start Earning", link: "https://discord.com/invite/pEHw9xyerw" }
   },
   {
